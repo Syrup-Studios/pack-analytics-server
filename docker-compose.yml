@@ -1,0 +1,42 @@
+services:
+  influxdb:
+    image: influxdb:2.7
+    restart: unless-stopped
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUXDB_USERNAME:?Set INFLUXDB_USERNAME in .env}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUXDB_PASSWORD:?Set INFLUXDB_PASSWORD in .env}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUXDB_ADMIN_TOKEN:?Set INFLUXDB_ADMIN_TOKEN in .env}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG:?Set INFLUX_ORG in .env}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET:?Set INFLUX_BUCKET in .env}
+    ports:
+      - "${INFLUXDB_BIND:-127.0.0.1}:${INFLUXDB_PORT:-8086}:8086"
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  ingest:
+    build: .
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_ORG: ${INFLUX_ORG:?Set INFLUX_ORG in .env}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:?Set INFLUX_BUCKET in .env}
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-${INFLUXDB_ADMIN_TOKEN}}
+      HASH_SALT: ${HASH_SALT:?Set HASH_SALT in .env}
+      ALLOWED_PACKS: ${ALLOWED_PACKS:-}
+      SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-25}
+      FLUSH_INTERVAL_SECONDS: ${FLUSH_INTERVAL_SECONDS:-60}
+    ports:
+      - "${INGEST_BIND:-127.0.0.1}:${INGEST_PORT:-8080}:8080"
+
+volumes:
+  influxdb-data:
