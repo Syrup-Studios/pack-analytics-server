@@ -21,6 +21,7 @@ services:
       start_period: 30s
 
   ingest:
+    image: ${INGEST_IMAGE:-ghcr.io/syrup-studios/pack-analytics-server:latest}
     build: .
     depends_on:
       influxdb:
